@@ -7,9 +7,11 @@ export default defineConfig({
     outDir: "dist", // explicit — served by Express in production
   },
   server: {
-    port: 5173,
+    host: "0.0.0.0",
+    port: 3000,
+    allowedHosts: true,
     proxy: {
-      "/api": "http://localhost:5001", // dev proxy → Express backend
+      "/api": "http://localhost:5001", // dev proxy → Express backend when run separately
     },
   },
 });

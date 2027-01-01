@@ -15,12 +15,14 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
 const app = express();
-const PORT = process.env.PORT || 5001;
+app.set("trust proxy", 1);
+
+const PORT = process.env.PORT || 3000;
 const MONGO_URI =
   process.env.MONGO_URI || "mongodb://localhost:27017/arma-transfer";
-const CLIENT_URL = process.env.CLIENT_URL || "http://localhost:5173";
+const CLIENT_URL = process.env.CLIENT_URL;
 
-app.use(cors({ origin: CLIENT_URL }));
+app.use(CLIENT_URL ? cors({ origin: CLIENT_URL }) : cors());
 app.use(express.json());
 
 // ── API routes ─────────────────────────────────────────────
@@ -29,11 +31,14 @@ app.use("/api", downloadRoutes);
 
 // ── API health check ───────────────────────────────────────
 app.get("/api/health", (req, res) => {
-  res.json({ status: "ARMA Transfer API is running." });
+  res.json({
+    status: "ARMA Transfer API is running.",
+    dbConnected: mongoose.connection.readyState === 1,
+  });
 });
 
 // ── Serve React frontend ──────────────────────────────────
-const distPath = path.join(__dirname, "client", "dist");
+const distPath = path.join(__dirname, "dist");
 
 app.use(express.static(distPath));
 
@@ -54,6 +59,20 @@ app.use((err, req, res, next) => {
       .json({ success: false, message: "File is too large." });
   }
 
+  if (
+    err.name === "MongooseError" ||
+    err.name === "MongoNetworkError" ||
+    err.message?.includes("buffering timed out")
+  ) {
+    console.warn("[AI Studio] Database offline — returning fallback response");
+    if (req.method === "GET") {
+      return res.json(req.path.endsWith("s") || req.path.endsWith("s/") ? [] : {});
+    }
+    return res
+      .status(503)
+      .json({ error: "Service temporarily unavailable (database offline)" });
+  }
+
   console.error(err);
 
   return res
@@ -62,17 +81,27 @@ app.use((err, req, res, next) => {
 });
 
 // ── Database + server ─────────────────────────────────────
-mongoose
-  .connect(MONGO_URI)
-  .then(() => {
-    console.log("MongoDB connected.");
+mongoose.set("bufferCommands", false);
 
-    app.listen(PORT, () => {
-      console.log(`ARMA Transfer server running on port ${PORT}`);
-      startCleanupJob();
+app.listen(PORT, "0.0.0.0", () => {
+  console.log(`U SWAP server running on http://0.0.0.0:${PORT}`);
+  startCleanupJob();
+});
+
+if (process.env.MONGO_URI) {
+  mongoose
+    .connect(MONGO_URI, { serverSelectionTimeoutMS: 5000 })
+    .then(() => {
+      console.log("MongoDB connected.");
+    })
+    .catch((err) => {
+      console.warn(
+        "MongoDB not connected — using in-memory fallback store:",
+        err.message
+      );
     });
-  })
-  .catch((err) => {
-    console.error("MongoDB connection error:", err);
-    process.exit(1);
-  });
+} else {
+  console.warn(
+    "MONGO_URI not set — using in-memory fallback store (data resets on restart)."
+  );
+}

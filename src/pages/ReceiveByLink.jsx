@@ -25,7 +25,12 @@ export default function ReceiveByLink() {
   }, [token]);
 
   const download = () => {
-    window.location.href = `/api/download/link/${token}`;
+    const a = document.createElement("a");
+    a.href = `/api/download/link/${token}`;
+    a.download = fileInfo?.filename || "";
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
     setDownloaded(true);
   };
 

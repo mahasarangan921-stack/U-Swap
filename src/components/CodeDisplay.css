@@ -133,3 +133,26 @@
   color: var(--transmit-amber);
   opacity: 0.85;
 }
+
+.code-display__link-row {
+  width: 100%;
+  max-width: 420px;
+  padding: 10px 14px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--line-bright);
+  background: var(--bg-panel-raised);
+  text-align: center;
+  overflow: hidden;
+}
+
+.code-display__link {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  color: var(--signal-blue);
+  word-break: break-all;
+  text-decoration: none;
+}
+
+.code-display__link:hover {
+  text-decoration: underline;
+}

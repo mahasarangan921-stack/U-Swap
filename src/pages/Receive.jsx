@@ -66,7 +66,12 @@ export default function Receive() {
   };
 
   const download = () => {
-    window.location.href = downloadByCode(code);
+    const a = document.createElement("a");
+    a.href = downloadByCode(code);
+    a.download = fileInfo?.filename || "";
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
     setDownloaded(true);
   };
 

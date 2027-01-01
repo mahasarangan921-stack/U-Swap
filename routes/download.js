@@ -94,22 +94,33 @@ async function handleDownload(req, res, identifier) {
       return res.status(404).json({ success: false, message: "Invalid or unknown code." });
     }
 
-    res.download(fileDoc.storagePath, fileDoc.originalName, async (err) => {
-      if (err) {
-        console.error("Download stream error:", err);
-        return;
+    res.download(
+      fileDoc.storagePath,
+      fileDoc.originalName,
+      { acceptRanges: false },
+      async (err) => {
+        if (err) {
+          console.error("Download stream error:", err);
+          return;
+        }
+
+        if (req.method !== "GET" || res.statusCode !== 200 || fileDoc.deleted) {
+          return;
+        }
+
+        // Mark downloaded, then delete file from disk immediately (Version 1 policy)
+        fileDoc.downloaded = true;
+        fileDoc.downloadCount += 1;
+        fileDoc.deleted = true;
+        await fileDoc.save();
+
+        fs.unlink(fileDoc.storagePath, (unlinkErr) => {
+          if (unlinkErr && unlinkErr.code !== "ENOENT") {
+            console.error("Cleanup error:", unlinkErr);
+          }
+        });
       }
-
-      // Mark downloaded, then delete file from disk immediately (Version 1 policy)
-      fileDoc.downloaded = true;
-      fileDoc.downloadCount += 1;
-      fileDoc.deleted = true;
-      await fileDoc.save();
-
-      fs.unlink(fileDoc.storagePath, (unlinkErr) => {
-        if (unlinkErr) console.error("Cleanup error:", unlinkErr);
-      });
-    });
+    );
   } catch (err) {
     console.error("Download error:", err);
     return res.status(500).json({ success: false, message: "Download failed. Please try again." });

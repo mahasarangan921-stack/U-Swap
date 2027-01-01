@@ -44,8 +44,15 @@ export default function Send() {
       setResult(res.data);
       setStatus(STATUS.SUCCESS);
     } catch (err) {
+      const serverMsg = err.response?.data?.message;
+      const status = err.response?.status;
       const message =
-        err.response?.data?.message || "Upload failed. Please try again.";
+        serverMsg ||
+        (status === 413
+          ? "File is too large for the upload limit (100 MB max)."
+          : status
+            ? `Upload failed (HTTP ${status}). Please try again.`
+            : "Upload failed. Check your connection and try again.");
       setError(message);
       setStatus(STATUS.ERROR);
     }
@@ -66,6 +73,7 @@ export default function Send() {
           <CodeDisplay
             code={result.code}
             link={result.link}
+            linkToken={result.linkToken}
             filename={result.filename}
             size={result.size}
             expiresAt={result.expiresAt}

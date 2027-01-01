@@ -1,18 +1,54 @@
 import { useState } from "react";
+import { Link } from "react-router-dom";
 import BeaconRing from "./BeaconRing.jsx";
 import "./CodeDisplay.css";
 
-export default function CodeDisplay({ code, link, filename, size, expiresAt }) {
+function fallbackCopy(text) {
+  const textarea = document.createElement("textarea");
+  textarea.value = text;
+  textarea.setAttribute("readonly", "");
+  textarea.style.position = "fixed";
+  textarea.style.opacity = "0";
+  document.body.appendChild(textarea);
+  textarea.select();
+  const ok = document.execCommand("copy");
+  document.body.removeChild(textarea);
+  return ok;
+}
+
+export default function CodeDisplay({ code, link, linkToken, filename, size, expiresAt }) {
   const [codeCopied, setCodeCopied] = useState(false);
   const [linkCopied, setLinkCopied] = useState(false);
 
+  const token =
+    linkToken || (typeof link === "string" ? link.split("/r/")[1] : "");
+  const sharePath = token ? `/r/${token}` : "";
+  const shareLink = sharePath
+    ? `${window.location.origin}${sharePath}`
+    : link;
+
   const copy = async (text, setter) => {
+    let copied = false;
     try {
-      await navigator.clipboard.writeText(text);
+      if (navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(text);
+        copied = true;
+      }
+    } catch {
+      copied = false;
+    }
+
+    if (!copied) {
+      try {
+        copied = fallbackCopy(text);
+      } catch {
+        copied = false;
+      }
+    }
+
+    if (copied) {
       setter(true);
       setTimeout(() => setter(false), 2000);
-    } catch {
-      // Clipboard API may be unavailable; fail silently, button remains usable
     }
   };
 
@@ -63,11 +99,19 @@ export default function CodeDisplay({ code, link, filename, size, expiresAt }) {
         </button>
         <button
           className="code-display__action-btn code-display__action-btn--secondary"
-          onClick={() => copy(link, setLinkCopied)}
+          onClick={() => copy(shareLink, setLinkCopied)}
         >
           {linkCopied ? "Link copied" : "Copy link"}
         </button>
       </div>
+
+      {sharePath && (
+        <div className="code-display__link-row">
+          <Link to={sharePath} className="code-display__link">
+            {shareLink}
+          </Link>
+        </div>
+      )}
 
       <div className="code-display__meta">
         <p>Share the code over a call or text — or send the link directly.</p>
